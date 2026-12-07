@@ -265,29 +265,28 @@ end
 ---@param dir string Directory for fetching presets from another directory.
 ---@param preset_type cmakeseer.cmake.preset.Type The type of preset to fetch.
 ---@param field cmakeseer.cmake.preset.ConfigurePresetField The field to fetch.
----@param empty_value string? The value to return when the preset does not have the field.
----@return string? value The value of the field, or `empty_value` if it does not have one.
-local function try_determine_value(preset, dir, preset_type, field, empty_value)
+---@return string? value, cmakeseer.cmake.Preset? preset The value of the field, or `nil` if it does not have one. Also the preset with name `preset`.
+local function try_determine_value(preset, dir, preset_type, field)
   -- Workflows are unique and may not have the value
   if preset_type == Types.Workflow then
-    return empty_value
+    return nil
   end
 
   local preset_entry = M.entry_for(preset, dir, preset_type)
   if preset_entry == nil then
-    return empty_value
+    return nil
   end
 
-  local value = empty_value
+  local value = nil
   if preset_type == Types.Configure then
     ---@cast preset_entry cmakeseer.cmake.preset.ConfigurePreset
-    value = preset_entry[field] or empty_value
-    if value == empty_value and preset_entry.inherits ~= nil then
+    value = preset_entry[field]
+    if value == nil and preset_entry.inherits ~= nil then
       ---@type string[]
       local inherits = preset_entry.inherits
       for _, inheritted in ipairs(inherits) do
-        value = try_determine_value(inheritted, dir, Types.Configure, field, empty_value)
-        if value ~= empty_value then
+        value = try_determine_value(inheritted, dir, Types.Configure, field)
+        if value ~= nil then
           -- Break on the first to have a value.
           break
         end
@@ -296,15 +295,15 @@ local function try_determine_value(preset, dir, preset_type, field, empty_value)
   else
     local configure_preset = preset_entry.configure_preset
     if configure_preset ~= nil then
-      value = try_determine_value(configure_preset, dir, Types.Configure, field, empty_value)
+      value = try_determine_value(configure_preset, dir, Types.Configure, field)
     end
 
-    if value == empty_value and preset_entry.inherits ~= nil then
+    if value == nil and preset_entry.inherits ~= nil then
       ---@type string[]
       local inherits = preset_entry.inherits
       for _, inheritted in ipairs(inherits) do
-        value = try_determine_value(inheritted, dir, preset_type, field, empty_value)
-        if value ~= empty_value then
+        value = try_determine_value(inheritted, dir, preset_type, field)
+        if value ~= nil then
           -- Break on the first to have a value.
           break
         end
@@ -312,7 +311,7 @@ local function try_determine_value(preset, dir, preset_type, field, empty_value)
     end
   end
 
-  return value
+  return value, preset_entry
 end
 
 --- Options for `try_determine_binary_dir`.
@@ -328,13 +327,12 @@ end
 function M.try_determine_binary_dir(preset, dir, preset_type, opts)
   opts = opts or { resolve_path = false }
 
-  local binary_dir = try_determine_value(preset, dir, preset_type, "binary_dir", nil)
+  local binary_dir, preset_entry = try_determine_value(preset, dir, preset_type, "binary_dir")
   if binary_dir ~= nil and opts.resolve_path then
+    assert(preset_entry ~= nil)
     local preset_file = M.file_for(preset, dir, preset_type)
-    if preset_file ~= nil then
-      binary_dir = preset_file:expand_macros(binary_dir)
-      binary_dir = vim.fs.normalize(binary_dir)
-    end
+    binary_dir = preset_entry:expand_macros(binary_dir, preset_file)
+    binary_dir = vim.fs.normalize(binary_dir)
   end
 
   return binary_dir
@@ -346,7 +344,7 @@ end
 ---@param preset_type cmakeseer.cmake.preset.Type The type of preset to fetch.
 ---@return string generator The generator for the preset, or "" if it does not have one.
 function M.try_determine_generator(preset, dir, preset_type)
-  return try_determine_value(preset, dir, preset_type, "generator", "") or ""
+  return try_determine_value(preset, dir, preset_type, "generator") or ""
 end
 
 return M
