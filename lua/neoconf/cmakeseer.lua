@@ -1,3 +1,5 @@
+---@module "neoconf"
+
 --- Loads the settings fresh from Neoconf.
 --- @return table settings The loaded settings.
 local function load_settings()
@@ -10,24 +12,24 @@ local function load_settings()
   return settings
 end
 
-local Plugin = { name = "CMakeSeer" }
-
-function Plugin.setup()
-  local settings = load_settings()
-  require("cmakeseer.settings").set_settings(settings)
-end
-
-function Plugin.on_update(updated_file_name)
-  -- We almost certainly could get the updates more efficiently, but we'll wait
-  -- for load times to be a problem.
-  vim.notify("Updating settings from " .. updated_file_name)
-  local settings = load_settings()
-  require("cmakeseer.settings").set_settings(settings)
-end
-
-function Plugin.on_schema(schema)
-  schema:import("cmake", require("cmakeseer.settings").get_default_settings())
-end
+---@type SettingsPlugin
+local Plugin = {
+  name = "CMakeSeer",
+  setup = function()
+    local settings = load_settings()
+    require("cmakeseer.settings").set_settings(settings)
+  end,
+  on_update = function(updated_file_name)
+    -- We almost certainly could get the updates more efficiently, but we'll wait
+    -- for load times to be a problem.
+    vim.notify("CMakeSeer: Updating settings from " .. vim.inspect(updated_file_name))
+    local settings = load_settings()
+    require("cmakeseer.settings").set_settings(settings)
+  end,
+  on_schema = function(schema)
+    schema:import("cmake", require("cmakeseer.settings").get_default_settings())
+  end,
+}
 
 return {
   setup = function()

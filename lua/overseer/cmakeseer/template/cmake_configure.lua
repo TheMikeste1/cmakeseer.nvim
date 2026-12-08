@@ -1,7 +1,7 @@
 ---@module "overseer"
 
 local function get_name()
-  local preset = require("cmakeseer").state.selections.configure_preset or require("cmakeseer").state.selections.build_preset
+  local preset = require("cmakeseer").state.selections.build_preset or require("cmakeseer").state.selections.configure_preset
   local name = "CMake Configure"
   if preset ~= nil then
     name = ("%s (%s)"):format(name, preset)
