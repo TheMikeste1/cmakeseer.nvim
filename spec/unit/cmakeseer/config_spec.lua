@@ -44,4 +44,26 @@ describe("config module", function()
       assert.is_false(config:should_auto_link_compile_commands())
     end)
   end)
+
+  describe("default_preset", function()
+    it("defaults to nil", function()
+      assert.is_nil(Configuration.new().default_preset)
+    end)
+
+    it("accepts a string value", function()
+      local config = Configuration.new({ default_preset = "linux-debug" })
+
+      assert.are.equal("linux-debug", config.default_preset)
+    end)
+
+    it("accepts a function value", function()
+      local default_fn = function()
+        return "linux-release"
+      end
+      local config = Configuration.new({ default_preset = default_fn })
+
+      assert.are.equal(default_fn, config.default_preset)
+      assert.is_function(config.default_preset)
+    end)
+  end)
 end)

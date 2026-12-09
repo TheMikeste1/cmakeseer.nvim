@@ -113,6 +113,8 @@ local _defaults = {
   kits = {},
   ---@type string? The file to which kit information should be persisted. If nil, kits will not be persisted. Kits will be automatically loaded from this file.
   persist_file = nil,
+  ---@type string|fun(presets: string[]): string? Default configure preset selected when the project opens. `nil`, `""`, or an unknown name means none.
+  default_preset = nil,
 }
 
 ---@class cmakeseer.Configuration: cmakeseer.Configuration._Fields
