@@ -55,13 +55,6 @@ local __selections = {
   build_preset = nil,
 }
 
----@type boolean Cached negative result: once no default configure preset
----applies after a `fetch_presets` attempt, skip re-resolution (and
----re-invoking `fetch_presets`) on later reads so a misconfigured default
----does not shell out on every read. Invalidated by `setup()` so a changed
----`default_preset` config takes effect on the next resolution.
-local __default_preset_resolved = false
-
 ---@return cmakeseer.Kit? selected_kit The currently selected kit, if one exists.
 local function selected_kit()
   if __selections.kit ~= nil then
@@ -96,19 +89,13 @@ local function selected_configure_preset()
     return __selections.configure_preset
   end
 
-  if __default_preset_resolved then
-    return nil
-  end
-
   -- Auto-default from config.default_preset.
   local config = require("cmakeseer").get_config()
   local default_preset = config.default_preset
 
   local CMakePreset = require("cmakeseer.cmake.preset")
-  local fetch_attempted = false
   ---@return string[] known_presets The configure presets reported by CMake.
   local function fetch_known_presets()
-    fetch_attempted = true
     return CMakePreset.fetch_presets(config:get_project_root(), CMakePreset.Types.Configure)
   end
 
@@ -137,9 +124,6 @@ local function selected_configure_preset()
     end
   end
 
-  if fetch_attempted then
-    __default_preset_resolved = true
-  end
   return nil
 end
 
@@ -226,13 +210,6 @@ local M = {
 ---@param state_key string The key in state.selections (e.g., "kit")
 function M.get_persist_key(state_key)
   return get_persist_key(state_key)
-end
-
---- Invalidates the cached "no default configure preset applies" result, so the
---- next read of state.selections.configure_preset re-resolves the default from
---- the current configuration. Called when setup() replaces the configuration.
-function M.invalidate_default_preset_cache()
-  __default_preset_resolved = false
 end
 
 ---@return cmakeseer.Kit[] kits The list of discovered kits.

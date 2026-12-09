@@ -223,6 +223,18 @@ describe("state module", function()
       assert.is_nil(State.selections.configure_preset)
     end)
 
+    it("selects nil when the function returns a non-string value", function()
+      -- Deliberately violates the declared `string?` return type: the read must tolerate it.
+      ---@return any
+      local function returning_non_string()
+        return { "linux-debug" }
+      end
+
+      CMakeSeer.get_config().default_preset = returning_non_string
+
+      assert.is_nil(State.selections.configure_preset)
+    end)
+
     it("selects no preset when default_preset is neither a string nor a function", function()
       for _, value in ipairs({ 42, { "linux-debug" }, true, false }) do
         -- The assignment is deliberately type-invalid: that is what the test exercises.
@@ -234,32 +246,8 @@ describe("state module", function()
       end
     end)
 
-    it("latches after one failed fetch for an unknown string default", function()
-      CMakeSeer.get_config().default_preset = "does-not-exist"
-
-      assert.is_nil(State.selections.configure_preset)
-      assert.is_nil(State.selections.configure_preset)
-      assert.is_nil(State.selections.configure_preset)
-
-      assert.are.equal(1, #fetch_presets_calls)
-    end)
-
-    it("latches after one failed fetch when the function returns an unknown preset", function()
-      CMakeSeer.get_config().default_preset = function()
-        return "does-not-exist"
-      end
-
-      assert.is_nil(State.selections.configure_preset)
-      assert.is_nil(State.selections.configure_preset)
-      assert.is_nil(State.selections.configure_preset)
-
-      assert.are.equal(1, #fetch_presets_calls)
-    end)
-
-    it("does not latch when no default applies without a fetch", function()
-      -- Repeated reads with the feature disabled must not cache the negative
-      -- result: a default that appears later must still resolve, even without
-      -- an explicit cache invalidation.
+    it("does not fetch while the option is disabled and selects a default configured later", function()
+      -- Repeated reads while disabled must not query CMake.
       assert.is_nil(State.selections.configure_preset)
       assert.is_nil(State.selections.configure_preset)
       assert.is_nil(State.selections.configure_preset)
@@ -271,34 +259,28 @@ describe("state module", function()
       assert.are.equal(1, #fetch_presets_calls)
     end)
 
-    it("re-resolves after the negative cache is invalidated", function()
-      CMakeSeer.get_config().default_preset = "does-not-exist"
+    it("selects a preset added to the project after a failed resolution", function()
+      CMakeSeer.get_config().default_preset = "windows-release"
 
-      assert.is_nil(State.selections.configure_preset)
       assert.is_nil(State.selections.configure_preset)
       assert.are.equal(1, #fetch_presets_calls)
 
-      State.invalidate_default_preset_cache()
-      CMakeSeer.get_config().default_preset = "linux-release"
+      -- The user adds the preset to the project later; the next read must see it.
+      known_configure_presets = { "linux-debug", "linux-release", "windows-release" }
 
-      assert.are.equal("linux-release", State.selections.configure_preset)
+      assert.are.equal("windows-release", State.selections.configure_preset)
       assert.are.equal(2, #fetch_presets_calls)
     end)
 
     it("selects a default introduced by setup() after a failed resolution", function()
-      -- Regression for the dead-config trap: a default that appears only
-      -- after a failed resolution must take effect on the next read.
       CMakeSeer.get_config().default_preset = "does-not-exist"
 
-      -- Read through CMakeSeer.state, the instance captured at module load
-      -- and the one setup() invalidates. The reloaded State local above is a
-      -- separate instance with its own negative-cache latch.
-      assert.is_nil(CMakeSeer.state.selections.configure_preset)
+      assert.is_nil(State.selections.configure_preset)
       assert.are.equal(1, #fetch_presets_calls)
 
       CMakeSeer.setup({ default_preset = "linux-release" })
 
-      assert.are.equal("linux-release", CMakeSeer.state.selections.configure_preset)
+      assert.are.equal("linux-release", State.selections.configure_preset)
       assert.are.equal(2, #fetch_presets_calls)
     end)
 

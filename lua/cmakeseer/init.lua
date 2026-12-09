@@ -287,7 +287,6 @@ end
 ---@param opts cmakeseer.Options
 function M.setup(opts)
   current_config = current_config:with(opts)
-  M.state.invalidate_default_preset_cache()
 end
 
 return M
