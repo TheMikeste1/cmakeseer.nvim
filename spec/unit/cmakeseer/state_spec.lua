@@ -1,3 +1,7 @@
+-- The default_preset tests stub vim.notify_once; W122 flags writes to
+-- fields of the read-only `vim` global declared in .luacheckrc.
+-- luacheck: ignore 122
+
 local Settings = require("cmakeseer.settings")
 local Persistence = require("cmakeseer.persistence")
 local NeoconfWorkspace = require("neoconf.workspace")
@@ -123,12 +127,22 @@ describe("state module", function()
   end)
 
   describe("default_preset", function()
+    local original_notify_once = vim.notify_once
     local known_configure_presets
     local fetch_presets_calls
+
+    ---Every vim.notify_once call, as { message = string, level = integer }.
+    ---@type table[]
+    local notify_once_calls
 
     before_each(function()
       known_configure_presets = { "linux-debug", "linux-release" }
       fetch_presets_calls = {}
+      notify_once_calls = {}
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.notify_once = function(message, level)
+        table.insert(notify_once_calls, { message = message, level = level })
+      end
       package.loaded["cmakeseer.cmake.preset"] = {
         Types = {
           Configure = "configure",
@@ -154,6 +168,7 @@ describe("state module", function()
 
     after_each(function()
       package.loaded["cmakeseer.cmake.preset"] = original_cmake_preset
+      vim.notify_once = original_notify_once
       CMakeSeer.get_config().default_preset = nil
     end)
 
@@ -205,6 +220,12 @@ describe("state module", function()
       end
 
       assert.is_nil(State.selections.configure_preset)
+
+      -- The function form fetches eagerly, before invoking the callback.
+      local CMakePreset = require("cmakeseer.cmake.preset")
+      assert.are.same({
+        { dir = CMakeSeer.get_config():get_project_root(), preset_type = CMakePreset.Types.Configure },
+      }, fetch_presets_calls)
     end)
 
     it("selects nil when the function returns an empty string", function()
@@ -213,6 +234,12 @@ describe("state module", function()
       end
 
       assert.is_nil(State.selections.configure_preset)
+
+      -- The function form fetches eagerly, before invoking the callback.
+      local CMakePreset = require("cmakeseer.cmake.preset")
+      assert.are.same({
+        { dir = CMakeSeer.get_config():get_project_root(), preset_type = CMakePreset.Types.Configure },
+      }, fetch_presets_calls)
     end)
 
     it("selects nil when the function returns an unknown preset", function()
@@ -233,6 +260,17 @@ describe("state module", function()
       CMakeSeer.get_config().default_preset = returning_non_string
 
       assert.is_nil(State.selections.configure_preset)
+    end)
+
+    it("selects no preset and notifies when the function errors", function()
+      CMakeSeer.get_config().default_preset = function()
+        error("boom")
+      end
+
+      assert.is_nil(State.selections.configure_preset)
+      assert.are.equal(1, #notify_once_calls)
+      assert.are.equal(vim.log.levels.ERROR, notify_once_calls[1].level)
+      assert.matches("boom", notify_once_calls[1].message)
     end)
 
     it("selects no preset when default_preset is neither a string nor a function", function()
