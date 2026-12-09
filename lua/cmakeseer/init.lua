@@ -273,6 +273,7 @@ end
 ---@class cmakeseer.Options
 ---@field cmake_command string? The command used to run CMake. Defaults to `cmake`.
 ---@field build_directory (string|fun(): string)? The path (or a function that generates a path) to the build directory. Can be relative to the project root.
+---@field auto_link_compile_commands (boolean|fun(): boolean)? Whether the build directory's `compile_commands.json` should be automatically linked into the project root after a successful configure. Defaults to `true`.
 ---@field project_root (fun(): string)? A function that generates a path to the project root. Can be relative to the current working directory.
 ---@field default_cmake_settings cmakeseer.CMakeSettings? Contains definition:value pairs to be used when configuring the project.
 ---@field should_scan_path boolean? If the PATH environment variable directories should be scanned for kits.
