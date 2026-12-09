@@ -84,8 +84,47 @@ local function selected_configure_preset()
   end
 
   local settings = require("cmakeseer.settings").get_settings()
-  __selections.configure_preset = settings.configure_preset
-  return __selections.configure_preset
+  if settings.configure_preset ~= nil then
+    __selections.configure_preset = settings.configure_preset
+    return __selections.configure_preset
+  end
+
+  -- Auto-default from config.default_preset.
+  local config = require("cmakeseer").get_config()
+  local default_preset = config.default_preset
+
+  local CMakePreset = require("cmakeseer.cmake.preset")
+  ---@return string[] known_presets The configure presets reported by CMake.
+  local function fetch_known_presets()
+    return CMakePreset.fetch_presets(config:get_project_root(), CMakePreset.Types.Configure)
+  end
+
+  local candidate = nil
+  local known_presets = nil
+  if type(default_preset) == "string" then
+    candidate = default_preset
+  elseif type(default_preset) == "function" then
+    known_presets = fetch_known_presets()
+    local ok, result = pcall(default_preset, known_presets)
+    if not ok then
+      vim.notify_once("cmakeseer: default_preset function errored: " .. tostring(result), vim.log.levels.ERROR)
+      candidate = nil
+    else
+      candidate = result
+    end
+  end
+
+  if candidate ~= nil and candidate ~= "" then
+    if known_presets == nil then
+      known_presets = fetch_known_presets()
+    end
+    if vim.list_contains(known_presets, candidate) then
+      __selections.configure_preset = candidate
+      return __selections.configure_preset
+    end
+  end
+
+  return nil
 end
 
 ---@return string? selected_build_preset The loaded preset or nil
