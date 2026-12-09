@@ -1,4 +1,5 @@
 local CMakeQuery = require("cmakeseer.cmake.file_api.query")
+local autolink_compile_commands = require("cmakeseer.autolink_compile_commands")
 local cmake_reply = require("cmakeseer.cmake.file_api.reply")
 local cmakeseer = require("cmakeseer")
 local object_kind = require("cmakeseer.cmake.file_api.object_kind")
@@ -96,7 +97,9 @@ end
 --- Called after the project is configured successfully.
 ---@param build_dir? string The build directory to load the targets from. Defaults to CMakeSeer's resolved build directory.
 function M.on_post_configure_success(build_dir)
+  build_dir = build_dir or cmakeseer.resolve_build_directory()
   load_targets(build_dir)
+  autolink_compile_commands.link_build_directory_compile_commands(cmakeseer.get_config():get_project_root(), build_dir)
 end
 
 return M

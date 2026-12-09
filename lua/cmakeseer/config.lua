@@ -87,6 +87,8 @@ local _defaults = {
   cmake_command = "cmake",
   ---@type string|fun(): string The path (or a function that generates a path) to the build directory. Can be relative to the project root.
   build_directory = "./build",
+  ---@type boolean|fun(): boolean Whether the build directory's `compile_commands.json` should be automatically linked into the project root after a successful configure.
+  auto_link_compile_commands = true,
   ---@type fun(): string A function that generates the path to the project root. Can be relative to the current working directory.
   project_root = project_root,
   ---@type cmakeseer.CMakeSettings Contains definition:value pairs to be used when configuring the project.
@@ -158,6 +160,16 @@ function Configuration:resolve_build_directory()
   end
 
   return build_dir
+end
+
+---@return boolean enabled True when the build directory's `compile_commands.json` should be linked into the project root.
+function Configuration:should_auto_link_compile_commands()
+  local auto_link_compile_commands = self.auto_link_compile_commands
+  if type(auto_link_compile_commands) == "function" then
+    auto_link_compile_commands = auto_link_compile_commands()
+  end
+
+  return auto_link_compile_commands
 end
 
 function Configuration:reset_project_root()
