@@ -115,16 +115,28 @@ function M.get_basic_configure_args()
   local project_root = current_config:get_project_root()
   local CMakePreset = require("cmakeseer.cmake.preset")
 
-  local build_preset = M.state.selections.build_preset
-  local build_binary_dir = build_preset and CMakePreset.try_determine_binary_dir(build_preset, project_root, CMakePreset.Types.Build, { resolve_path = true }) or nil
+  local config_preset = M.state.selections.configure_preset
+  local config_binary_dir = nil
 
-  local binary_dir = nil
-  local preset = M.state.selections.configure_preset
-  if preset ~= nil then
-    vim.list_extend(args, { "--preset", preset })
+  local build_preset = M.state.selections.build_preset
+  local build_binary_dir = nil
+  if build_preset ~= nil then
+    build_binary_dir = CMakePreset.try_determine_binary_dir(build_preset, project_root, CMakePreset.Types.Build, { resolve_path = true })
+
+    local build_preset_entry = CMakePreset.entry_for(build_preset, project_root, CMakePreset.Types.Build)
+    if build_preset_entry ~= nil then
+      ---@cast build_preset_entry cmakeseer.cmake.preset.BuildPreset
+
+      -- Build preset overrides config preset
+      config_preset = build_preset_entry.configure_preset or config_preset
+    end
+  end
+
+  if config_preset ~= nil then
+    vim.list_extend(args, { "--preset", config_preset })
 
     -- Check if the preset includes the build directory
-    binary_dir = CMakePreset.try_determine_binary_dir(preset, project_root, CMakePreset.Types.Configure)
+    config_binary_dir = CMakePreset.try_determine_binary_dir(config_preset, project_root, CMakePreset.Types.Configure)
     -- We won't need to specify the dir if it does as the --preset flag will take care of it for us
   end
 
@@ -135,7 +147,7 @@ function M.get_basic_configure_args()
       "-B",
       build_binary_dir,
     })
-  elseif binary_dir == nil then
+  elseif config_binary_dir == nil then
     -- Add the default build directory
     vim.list_extend(args, {
       "-B",
