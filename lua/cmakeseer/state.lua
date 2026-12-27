@@ -231,7 +231,25 @@ M.get_targets = M.targets
 
 ---@param targets cmakeseer.cmake.file_api.object_kind.Codemodel.Target[] The new list of CMake targets.
 function M.set_targets(targets)
-  --- TODO: Validate targets
+  vim.validate("targets", targets, vim.islist, false, "a list")
+  local Target = require("cmakeseer.cmake.file_api.object_kind.codemodel.target")
+  for i, target in ipairs(targets) do
+    local key = ("targets[%d]"):format(i)
+    vim.validate(key, target, "table")
+    vim.validate(key .. ".name", target.name, "string")
+    vim.validate(key .. ".id", target.id, "string")
+    assert(vim.tbl_contains(Target.Type, target.type), key .. ".type is invalid")
+    vim.validate(key .. ".source", target.source, "string")
+    vim.validate(key .. ".build", target.build, "string")
+    vim.validate(key .. ".imported", target.imported, "boolean")
+    vim.validate(key .. ".local", target["local"], "boolean")
+    vim.validate(key .. ".abstract", target.abstract, "boolean")
+    vim.validate(key .. ".symbolic", target.symbolic, "boolean")
+    vim.validate(key .. ".generator_provided", target.generator_provided, "boolean")
+    vim.validate(key .. ".backtrace_graph", target.backtrace_graph, "table")
+    vim.validate(key .. ".backtrace_graph.nodes", target.backtrace_graph.nodes, vim.islist, false, "a list")
+  end
+
   __targets = targets
 end
 
