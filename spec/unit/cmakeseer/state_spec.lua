@@ -55,6 +55,64 @@ describe("state module", function()
     Settings.reset_settings()
   end)
 
+  describe("set_targets", function()
+    local Target = require("cmakeseer.cmake.file_api.object_kind.codemodel.target")
+
+    local function make_target()
+      local target, err = Target.try_from_json({
+        name = "app",
+        id = "app::@1",
+        type = Target.Type.Executable,
+        paths = { source = ".", build = "." },
+        backtraceGraph = { nodes = {}, commands = {}, files = {} },
+      })
+      assert(target, err)
+      return target
+    end
+
+    it("stores codemodel targets and accepts an empty list to clear them", function()
+      local targets = { make_target() }
+      State.set_targets(targets)
+      assert.are.equal(targets, State.targets())
+      State.set_targets({})
+      assert.are.equal(0, #State.targets())
+    end)
+
+    it("rejects non-lists and sparse lists", function()
+      assert.has_error(function()
+        State.set_targets(nil)
+      end)
+      assert.has_error(function()
+        State.set_targets({ app = make_target() })
+      end)
+      assert.has_error(function()
+        State.set_targets({ [2] = make_target() })
+      end)
+    end)
+
+    it("rejects invalid entries without replacing the previous targets", function()
+      local valid = make_target()
+      local previous = { valid }
+      State.set_targets(previous)
+
+      local function reject(target)
+        assert.has_error(function()
+          State.set_targets({ valid, target })
+        end)
+        assert.are.equal(previous, State.targets())
+      end
+
+      reject(false)
+      reject({})
+      reject(vim.tbl_extend("force", valid, { name = 1 }))
+      reject(vim.tbl_extend("force", valid, { id = false }))
+      reject(vim.tbl_extend("force", valid, { type = "UNKNOWN" }))
+      reject(vim.tbl_extend("force", valid, { imported = "false" }))
+      reject(vim.tbl_extend("force", valid, { build = false }))
+      reject(vim.tbl_extend("force", valid, { backtrace_graph = {} }))
+    end)
+  end)
+
   describe("selections", function()
     it("lazily loads a persisted configure preset on first read", function()
       Settings.set_settings({ configureArgs = {}, configureSettings = {}, configure_preset = "linux-debug" })
