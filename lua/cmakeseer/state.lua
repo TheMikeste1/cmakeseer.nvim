@@ -217,10 +217,25 @@ function M.discovered_kits()
   return vim.deepcopy(__discovered_kits, true)
 end
 
+local function non_empty_string(value)
+  return type(value) == "string" and value ~= ""
+end
+
 ---@param kits cmakeseer.Kit[] The kits to be set.
 function M.set_discovered_kits(kits)
-  -- TODO: Validate kits
-  __discovered_kits = kits
+  vim.validate("kits", kits, "table")
+  vim.validate("kits", kits, vim.islist, false, "list")
+  for index, kit in ipairs(kits) do
+    local key = ("kits[%d]"):format(index)
+    vim.validate(key, kit, "table")
+    vim.validate(key .. ".name", kit.name, non_empty_string, false, "non-empty string")
+    vim.validate(key .. ".compilers", kit.compilers, "table")
+    vim.validate(key .. ".compilers.C", kit.compilers.C, non_empty_string, false, "non-empty string")
+    vim.validate(key .. ".compilers.CXX", kit.compilers.CXX, non_empty_string, true, "non-empty string")
+  end
+
+  -- Keep the validated state independent of subsequent changes to the caller's list.
+  __discovered_kits = vim.deepcopy(kits)
 end
 
 ---@return cmakeseer.cmake.file_api.object_kind.Codemodel.Target[] targets The list of CMake targets.
